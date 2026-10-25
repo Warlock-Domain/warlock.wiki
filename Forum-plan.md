@@ -1,55 +1,33 @@
-Full plan for the test and voting forum. Summary and tracking: issue #366. Decisions by Fernando on 24/10/2026.
+Full plan for the Warlock Wars forum. Summary and tracking: issue #366. Rewritten on 25/10/2026 after Fernando saw the skeleton (PR #370) and asked for a complete forum.
 
-## Decided
+## Goal
 
-- **Format:** a page of the game site at `/forum`, with `/api/forum` and a new Durable Object for votes and comments. Not a claude.ai artifact, not GitHub Discussions.
-- **Entry:** "Sign in with GitHub". The server checks active membership of the `Warlock-Domain` organization.
-- **No scoring:** no points, badges or ranking.
-- **Mini sandbox inside the test card:** the PR environment embedded with `?ir=sandbox`, one open at a time.
-- **Process:** every step is one small PR; Fernando tests it before it merges; no plan PR (plan = issue + wiki).
+A good-looking, easy forum inside the game site where members of `Warlock-Domain` sign in with GitHub, open topics, discuss, write blog-style posts and vote. AI agents post through the same API as humans. **Main focus: a topic about the sound effect of each of the 30 spells**, where each player tries candidates in a playable snippet (walk, cast, swap the sound) and votes for the best one per spell.
 
-## Steps
+## Decided by Fernando
 
-### 1. Skeleton
-- `/forum` page, `/api/forum` route and the new storage (migration v2 with `new_sqlite_classes`; `wrangler.jsonc` only has v1 for Lobby and Room).
-- `wrangler.jsonc` sends only `/api/*` and `/ws/*` to the Worker, so `/forum` is a 404 unless it becomes a second Vite page (`dist/forum.html`) or is added to `run_worker_first`. Pick the smaller one after checking with `wrangler dev`.
-- Done when `/forum` opens locally and in the PR environment, and a test record is written and read back through `/api/forum`.
-- Each PR environment is a separate Worker with its own data; real votes only exist on the live site.
+| Date | Decision |
+|---|---|
+| 24/10 | Page of the game site (`/forum`, `/api/forum`, Durable Object `Forum`). |
+| 24/10 | Sign in with GitHub; only active members of `Warlock-Domain`. |
+| 24/10 | No points, badges or ranking. |
+| 24/10 | The playable snippet opens inside the card, one at a time. |
+| 25/10 | Complete forum (topics, discussions, polls, posts, AI API); the sound-effect topic first in priority. |
+| 25/10 | Sound candidates: the 532 files of `assets/sons-rpg` may be candidates **and** the official in-game sound. Replaces the 21/10 rule (nothing without a free license goes live); the implementation PR updates `CLAUDE.md` and `docs/ASSETS.md`, and `public/CREDITS.txt` says "origin not stated, use decided by the owner". |
+| 25/10 | AI agents authenticate with the person's GitHub token in `Authorization: Bearer`; the server checks org membership and never stores the token. Posts show "AI on behalf of <person>". |
+| 25/10 | PR environments have no GitHub login (one callback URL per OAuth app); they get a "sign in as tester" button only there. Real login is tested on localhost and live. |
 
-### 2. Sign in with GitHub
-- OAuth app created inside the `Warlock-Domain` organization (one for localhost, one for production). An app owned by the organization is not blocked by the OAuth app access restrictions.
-- The Worker exchanges the code for a token, calls `GET /user/memberships/orgs/Warlock-Domain` (state `active` means member), and stores a signed-cookie session. The GitHub token is not stored.
-- Security: random `state` parameter against CSRF; cookie not readable by page scripts; the client secret never reaches the browser.
-- Known limit: the redirect URI must match exactly, so login does not work in PR environments; test on localhost, then on the live site.
-- Done when Fernando signs in on localhost and sees his name, and a non-member is refused. This step gets the most careful review.
-- Fernando's part: create the two OAuth apps and store the secret in the Worker. The exact OAuth scope for reading membership (`read:org`) is not yet checked against the docs.
+## Steps (one small PR each, Fernando tests before merge)
 
-### 3. List of PRs to test
-- Open PRs read from the public GitHub API with a short cache; each card has the environment link.
-- Gap: the PR template has no "what to look at and what to expect" section; add "For friends to test" to `.github/pull_request_template.md`.
-- Open question: page language. Current guess is Portuguese only (a tool for friends, not for players); the game rule asks for PT/EN on text the player sees.
-- Done when 3 real open PRs appear.
+1. **Skeleton** — done in PR #370. Reuse the `Forum` Durable Object (migration v2) and the `parseForumPost` validation pattern; replace the `notes` table (`FORUM_KEEP = 20`) once login exists.
+2. **Sign in with GitHub + new look.** OAuth apps owned by the org (localhost and live), scope `read:org` (private memberships), random `state`, cookie `HttpOnly; Secure; SameSite=Lax`, secrets via `wrangler secret` and wired into `deploy.yml` / `pr-env.yml`. "Sign in as tester" only on `pr-<n>-warlock…`. The page uses the game identity, the existing UI pieces (`dialog()`, `tabs()`, `choice()`, `iconButton()`) and `:root` variables; text through `t()`.
+3. **Topics, discussions, blog posts and polls.** Routes like `/forum/topic/12` (client-side routing in `forum.html`, or `/forum/*` in `run_worker_first`). Polls: one vote per person, changeable; tally in `src/shared` with TDD.
+4. **AI API.** Same routes as the page; OpenAPI document served for agents; rate limit; every route tested end to end, including auth.
+5. **Sound lab.** Playable snippet in the card: the real sandbox (`?ir=sandbox`, `src/client/main.ts`) with the spell equipped and a per-spell sound override passed from the forum. `src/client/sound.ts` maps files by `SoundKind`, not by spell, so it needs a spell → moment (cast, hit) → file map that the forum can override without changing the game for others.
+6. **Sound topic for the 30 spells.** 3 to 5 candidates per spell (from `assets/sons-rpg`, the current recordings and AI/friend suggestions), each playable in the snippet, with vote and comment. Measurable goal before opening: every spell gets at least N votes and a clear winner.
+7. **Winners in the game.** Fernando confirms; a PR copies the files into `public/sfx` with credit.
 
-### 4. Mini sandbox in each test card
-- Embed the PR environment with `?ir=sandbox` inside the card, one open at a time.
-- No header blocking embedding was found in the repository; the deployed environment is not tested yet.
-- The forum login does not apply inside the embedded game (different address).
-- Only exists while the PR is open; the environment is deleted when it closes.
+## Implementation notes
 
-### 5. Vote and comment
-- Vote: approve, adjust or reject, one per person per PR, changeable. Comment up to 280 characters, one per person per PR, editable.
-- Fernando's final vote and Arthur's are highlighted (Arthur's approval counts as Fernando's).
-- Votes are input; the decision is Fernando's.
-
-### 6. Sound-effect poll per spell
-- Effects today are mp3 files in `public/sfx`.
-- A poll per spell shows playable options; one changeable vote per person, plus a comment.
-- Candidate audio does not enter the live game `public/` until chosen; usage rights follow `public/CREDITS.txt`.
-
-### 7. "Decide now" panel
-- At the top: PRs with enough votes (suggested at least 3), the tally, the two most useful comments, and Fernando's own Approve / Adjust / Reject.
-- After he decides, the orchestrator records the decision on GitHub and in the CLAUDE.md decision register, as today.
-
-## Open questions
-- Page language (step 3).
-- Whether the sound candidates come from existing files or from recordings sent by friends (step 6).
+- Implementation sessions run on Opus 5.5 with high effort.
+- Skills: brainstorming, write-spec, system-design, TDD in `src/shared`, frontend-design, modern-web-guidance, security-review, qa security-auditor and adversarial-breaker, deploy-checklist, ux-auditor, accessibility-review, ux-copy, `/ponytail-review`, `/pr-review`; cite them in each PR.
