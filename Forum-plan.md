@@ -17,15 +17,37 @@ A good-looking, easy forum inside the game site where members of `Warlock-Domain
 | 25/10 | AI agents authenticate with the person's GitHub token in `Authorization: Bearer`; the server checks org membership and never stores the token. Posts show "AI on behalf of <person>". |
 | 25/10 | PR environments have no GitHub login (one callback URL per OAuth app); they get a "sign in as tester" button only there. Real login is tested on localhost and live. |
 
+## Grill decisions (25/10)
+
+| Topic | Decision |
+|---|---|
+| Order | GitHub sign-in → AI API → sound lab and sound topic → general forum. |
+| What is voted | Per spell, two moments: cast and impact. Cast already maps per spell (`SPELL_SOUND`, `src/client/main.ts`); impact is chosen per spell on the client from `src` of the `hit` event (`src/shared/sim.ts`), no simulation change. Impact only for spells that hit. |
+| Playable snippet | New local mini arena running `newWorld`/`stepWorld` in the browser with the game 3D, no server: the player's wizard with their look and a dummy that takes hits and knockback and respawns from lava; game controls; no cooldown. |
+| Candidates | AI suggests 3–5 per spell and moment by file name, category and measured duration/loudness, explaining why; members add from the pack and upload their own file. The current sound is always an option. |
+| Files | Cloudflare R2 bucket: the pack converted to mp3; uploads up to 1 MB and 5 s, mp3/ogg/wav, members only. PR environments use a separate bucket. |
+| Voting | One vote per person, changeable; tally shown after voting; open until Fernando confirms the winner. |
+| AI | May do everything including vote; AI votes are shown as a separate tally. |
+| Who | `Warlock-Domain` members only. |
+| Moderation | Authors edit/delete their own (and their AI's); Fernando and Arthur hide anything, never hard delete. |
+| Language | Portuguese and English via `t()`. |
+| Look | Classic clean forum with its own light theme (own `:root` tokens on the forum page), reusing `dialog()`, `tabs()`, `choice()`; exception recorded in `src/client/CLAUDE.md`. |
+| Entry | An icon in the game menu bar opening `/forum` in a new tab. |
+| Notices | Telegram bot in the Avisos topic (new poll, new topic, winner; at most one digest a day) and a "new" dot on the menu icon. |
+| Winners | A PR copies the confirmed files into `public/sfx` with credit. |
+| Build | One code session at a time, Opus 5.5 high effort. |
+
 ## Steps (one small PR each, Fernando tests before merge)
 
-1. **Skeleton** — done in PR #370. Reuse the `Forum` Durable Object (migration v2) and the `parseForumPost` validation pattern; replace the `notes` table (`FORUM_KEEP = 20`) once login exists.
-2. **Sign in with GitHub + new look.** OAuth apps owned by the org (localhost and live), scope `read:org` (private memberships), random `state`, cookie `HttpOnly; Secure; SameSite=Lax`, secrets via `wrangler secret` and wired into `deploy.yml` / `pr-env.yml`. "Sign in as tester" only on `pr-<n>-warlock…`. The page uses the game identity, the existing UI pieces (`dialog()`, `tabs()`, `choice()`, `iconButton()`) and `:root` variables; text through `t()`.
-3. **Topics, discussions, blog posts and polls.** Routes like `/forum/topic/12` (client-side routing in `forum.html`, or `/forum/*` in `run_worker_first`). Polls: one vote per person, changeable; tally in `src/shared` with TDD.
-4. **AI API.** Same routes as the page; OpenAPI document served for agents; rate limit; every route tested end to end, including auth.
-5. **Sound lab.** Playable snippet in the card: the real sandbox (`?ir=sandbox`, `src/client/main.ts`) with the spell equipped and a per-spell sound override passed from the forum. `src/client/sound.ts` maps files by `SoundKind`, not by spell, so it needs a spell → moment (cast, hit) → file map that the forum can override without changing the game for others.
-6. **Sound topic for the 30 spells.** 3 to 5 candidates per spell (from `assets/sons-rpg`, the current recordings and AI/friend suggestions), each playable in the snippet, with vote and comment. Measurable goal before opening: every spell gets at least N votes and a clear winner.
-7. **Winners in the game.** Fernando confirms; a PR copies the files into `public/sfx` with credit.
+1. **Skeleton** — done in PR #370.
+2. **GitHub sign-in, light theme and menu icon.** OAuth apps owned by the org, `read:org`, random `state`, signed cookie `HttpOnly; Secure; SameSite=Lax`, secrets via `wrangler secret` in `deploy.yml`/`pr-env.yml`; "sign in as tester" only on PR environments.
+3. **Data and AI API.** Topics, posts, comments, polls (people and AI tallies), hiding; GitHub bearer token; OpenAPI and a guide for agents; rate limit; every route tested including auth.
+4. **R2 bucket.** Pack in mp3 and member uploads.
+5. **Local mini arena** with cast/impact sound swap.
+6. **Sound topic for the 30 spells** with candidates, votes and Fernando's confirm panel.
+7. **General forum UI**: topic list, blog posts, discussions.
+8. **Notices**: Telegram bot and menu dot.
+9. **Winners in the game** by PR.
 
 ## Implementation notes
 
