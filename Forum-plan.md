@@ -35,7 +35,7 @@ A good-looking, easy forum inside the game site where members of `Warlock-Domain
 | Entry | An icon in the game menu bar opening `/forum` in a new tab. |
 | Notices | Telegram bot in the Avisos topic (new poll, new topic, winner; at most one digest a day) and a "new" dot on the menu icon. |
 | Winners | A PR copies the confirmed files into `public/sfx` with credit. |
-| Build | One code session at a time, Opus 5.5 high effort. |
+| Build | One code session at a time, Opus 5.5 medium effort (PR review stays high). |
 
 ## Steps (one small PR each, Fernando tests before merge)
 
@@ -51,5 +51,5 @@ A good-looking, easy forum inside the game site where members of `Warlock-Domain
 
 ## Implementation notes
 
-- Implementation sessions run on Opus 5.5 with high effort.
+- Implementation sessions run on Opus 5.5 with medium effort (PR review stays high).
 - Skills: brainstorming, write-spec, system-design, TDD in `src/shared`, frontend-design, modern-web-guidance, security-review, qa security-auditor and adversarial-breaker, deploy-checklist, ux-auditor, accessibility-review, ux-copy, `/ponytail-review`, `/pr-review`; cite them in each PR.
